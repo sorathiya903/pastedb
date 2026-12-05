@@ -464,6 +464,9 @@ async def get_paste(
 
         # CHECK PASSWORD
         has_password = bool(paste.get("password"))
+        if paste.get("pattern_enabled"):
+            return {
+                "pattern": True    }
 
         # ANALYTICS
         # Protected pastes are counted after successful verification.
