@@ -492,7 +492,83 @@ async def search(
             status_code=500
         )
         
+@app.post("/p/{paste_id}/verify-pattern")
+async def verify_pattern(
+    paste_id: str,
+    body: PatternVerify,
+    request: Request
+):
+    paste = None
 
+    if ObjectId.is_valid(paste_id):
+        paste = pastes_collection.find_one({
+            "_id": ObjectId(paste_id)
+        })
+
+    if not paste:
+        paste = pastes_collection.find_one({
+            "custom_id": paste_id
+        })
+
+    if not paste:
+        raise HTTPException(404, "Paste not found")
+
+    if not paste.get("pattern_enabled"):
+        raise HTTPException(
+            400,
+            "Pattern lock is not enabled"
+        )
+
+    # Validate the pattern
+    pattern = body.pattern
+
+    if (
+        len(pattern) < 4
+        or len(pattern) > 9
+        or any(
+            not isinstance(n, int)
+            or isinstance(n, bool)
+            or n < 0
+            or n > 8
+            for n in pattern
+        )
+        or len(set(pattern)) != len(pattern)
+    ):
+        raise HTTPException(
+            400,
+            "Invalid pattern"
+        )
+
+    # Verify against the stored Argon2 hash
+    try:
+        matched = ph.verify(
+            paste["pattern_hash"],
+            ",".join(map(str, pattern))
+        )
+    except VerifyMismatchError:
+        matched = False
+
+    if not matched:
+        pastes_collection.update_one(
+            {"_id": paste["_id"]},
+            {
+                "$inc": {
+                    "analytics.failed_patterns": 1
+                }
+            }
+        )
+
+        return {
+            "success": False
+        }
+
+    # Do not return content here yet:
+    # existing access checks, password checks,
+    # E2EE handling and burn logic must be integrated.
+
+    return {
+        "success": True
+    }
 
 @app.get("/images/{paste_id}")
 async def get_images(paste_id: str):
