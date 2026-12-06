@@ -2681,10 +2681,20 @@ function hidePatternModal() {
 
         await new Promise(resolve => setTimeout(resolve, 600));
 
-        hidePatternModal();
+hidePatternModal();
 
-        // Pass the already-verified paste to loadPaste.
-        await loadPaste(result.paste);
+if (result.password === true) {
+
+    // Pattern passed, but password is still required.
+    document.getElementById("passError").textContent = "";
+
+    document.getElementById("passwordModal").style.display = "flex";
+
+    return;
+}
+
+// Pattern-only paste: load the returned paste.
+await loadPaste(result.paste);
 
     } catch (error) {
 
