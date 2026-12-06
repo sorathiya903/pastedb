@@ -1280,11 +1280,143 @@ background:#384152;
   display:block;
   width:100%;
     }
+    .pattern-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(15, 23, 42, 0.75);
+    backdrop-filter: blur(8px);
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.pattern-modal-content {
+    width: 100%;
+    max-width: 360px;
+    padding: 28px 22px;
+    border-radius: 20px;
+    background: #ffffff;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+}
+
+.pattern-modal-content h2 {
+    margin: 0 0 10px;
+    color: #1e293b;
+}
+
+#patternMessage {
+    color: #64748b;
+    font-size: 14px;
+    margin-bottom: 25px;
+}
+
+.pattern-grid {
+    position: relative;
+    width: 260px;
+    height: 260px;
+    max-width: 100%;
+    margin: 0 auto 25px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    touch-action: none;
+    user-select: none;
+}
+
+.pattern-lines {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
+    overflow: visible;
+}
+
+.pattern-dot {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #cbd5e1;
+    border: 3px solid #94a3b8;
+    justify-self: center;
+    align-self: center;
+    position: relative;
+    z-index: 2;
+    transition: 0.15s;
+}
+
+.pattern-dot.active {
+    background: #6366f1;
+    border-color: #4f46e5;
+    box-shadow: 0 0 0 7px rgba(99, 102, 241, 0.15);
+}
+
+#verifyPatternBtn {
+    width: 100%;
+    padding: 13px;
+    border: none;
+    border-radius: 10px;
+    background: #4f46e5;
+    color: white;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#verifyPatternBtn:hover {
+    background: #4338ca;
+}
   </style>
 </head>
 
 <body>
 
+
+    <div id="patternModal" class="pattern-modal">
+    <div class="pattern-modal-content">
+
+        <h2>Unlock Paste</h2>
+
+        <p id="patternMessage">
+            Draw your unlock pattern to view this paste.
+        </p>
+
+        <div class="pattern-grid" id="patternGrid">
+            <svg class="pattern-lines" id="patternSvg">
+                <polyline
+                    id="patternPolyline"
+                    points=""
+                    fill="none"
+                    stroke="#6366f1"
+                    stroke-width="5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                />
+            </svg>
+
+            <div class="pattern-dot" data-index="0"></div>
+            <div class="pattern-dot" data-index="1"></div>
+            <div class="pattern-dot" data-index="2"></div>
+
+            <div class="pattern-dot" data-index="3"></div>
+            <div class="pattern-dot" data-index="4"></div>
+            <div class="pattern-dot" data-index="5"></div>
+
+            <div class="pattern-dot" data-index="6"></div>
+            <div class="pattern-dot" data-index="7"></div>
+            <div class="pattern-dot" data-index="8"></div>
+        </div>
+
+        <button type="button" id="verifyPatternBtn">
+            Verify Pattern
+        </button>
+
+    </div>
+</div>
 <div id="decryptionFailedScreen" class="malformed-screen" style="display:none;">
 
   <div class="malformed-card">
@@ -2247,6 +2379,8 @@ iframe.srcdoc =
   }, 100)
 
 
+    document.getElementById("verifyPatternBtn")
+    .addEventListener("click", submitPattern);
     }
 
     function showPatternModal() {
