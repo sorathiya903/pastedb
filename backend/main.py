@@ -1175,13 +1175,13 @@ async def create_paste_logic(
 
     # FINAL DOC
     if paste_data.get("pattern") is not None:
-        if not 4 <= len(data.pattern) <= 9:
+        if not 4 <= len(paste_data.get("pattern")) <= 9:
             raise HTTPException(400, "Invalid pattern length")
 
-        if len(set(data.pattern)) != len(data.pattern):
+        if len(set(data.pattern)) != len(paste_data.get("pattern")):
             raise HTTPException(400, "Duplicate dots")
 
-        if any(dot < 0 or dot > 8 for dot in data.pattern):
+        if any(dot < 0 or dot > 8 for dot in paste_data.get("pattern")):
             raise HTTPException(400, "Invalid dot")
     pattern_hash = hash_password(
         ",".join(map(str, pattern)))
