@@ -311,6 +311,18 @@ Nearby Transfer requires **location permission on both the sender and receiver**
 
 ---
 
+
+## 📖 Feature Documentation
+
+Want to understand how PasteDB works internally?
+
+Explore detailed explanations, architecture diagrams, and workflows for individual features.
+
+(Explore Feature Explanations →)[FEATURE_EXPLANATIONS/INDEX.md]
+
+
+
+
 ## 🔄 How Users Interact with PasteDB
 
 PasteDB supports multiple ways to interact with its backend, including the website and developer tools.
