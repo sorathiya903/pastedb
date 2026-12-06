@@ -2756,7 +2756,19 @@ let selectedPattern = [];
 let isDrawingPattern = false;
 
 // Generate 9 dots
-patternGrid.innerHTML = "";
+// Generate pattern grid
+patternGrid.innerHTML = `
+  <svg class="pattern-lines" id="patternLines">
+    <polyline
+      id="patternPolyline"
+      fill="none"
+      stroke="#6366f1"
+      stroke-width="4"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  </svg>
+`;
 
 for (let i = 0; i < 9; i++) {
     const dot = document.createElement("div");
@@ -2767,6 +2779,12 @@ for (let i = 0; i < 9; i++) {
     patternGrid.appendChild(dot);
 }
 
+// Keep these at the top level of your script
+const dots = Array.from(
+    patternGrid.querySelectorAll(".pattern-dot")
+);
+
+const polyline = document.getElementById("patternPolyline");
 // Toggle pattern container
 enablePattern.addEventListener("change", () => {
 
@@ -2802,6 +2820,21 @@ function selectPatternDot(index) {
   addPatternDot(index);
 }
 
+    
+function updatePatternLine() {
+    const points = selectedPattern.map(index => {
+        const dot = dots[index];
+        const rect = dot.getBoundingClientRect();
+        const gridRect = patternGrid.getBoundingClientRect();
+
+        const x = rect.left + rect.width / 2 - gridRect.left;
+        const y = rect.top + rect.height / 2 - gridRect.top;
+
+        return `${x},${y}`;
+    });
+
+    polyline.setAttribute("points", points.join(" "));
+}
 function addPatternDot(index) {
   if (selectedPattern.includes(index)) return;
 
@@ -2877,14 +2910,13 @@ document.addEventListener("pointerup", () => {
 
 // Clear pattern
 function resetPattern() {
-
     selectedPattern = [];
 
-    patternGrid
-        .querySelectorAll(".pattern-dot")
-        .forEach(dot => {
-            dot.classList.remove("active");
-        });
+    dots.forEach(dot => {
+        dot.classList.remove("active");
+    });
+
+    polyline.setAttribute("points", "");
 
     patternMessage.textContent = "";
 }
