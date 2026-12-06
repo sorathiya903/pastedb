@@ -2249,6 +2249,67 @@ iframe.srcdoc =
 
     }
 
+    function showPatternModal() {
+    const modal = document.getElementById("patternModal");
+
+    modal.style.display = "flex";
+
+    resetPattern();
+
+    patternMessage.textContent = "Draw your pattern to unlock this paste.";
+}
+
+function hidePatternModal() {
+    const modal = document.getElementById("patternModal");
+
+    modal.style.display = "none";
+
+    resetPattern();
+}
+async function submitPattern() {
+
+    if (selectedPattern.length < 4) {
+        patternMessage.textContent =
+            "Select at least 4 dots.";
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            `${API_URL}/p/${pasteId}/verify-pattern`,
+            {
+                method: "POST",
+                credentials: "include",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    pattern: selectedPattern
+                })
+            }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            patternMessage.textContent =
+                "Incorrect pattern. Try again.";
+
+            resetPattern();
+            return;
+        }
+
+        hidePatternModal();
+
+        await loadPaste(patternVerified=result.paste);
+
+    } catch (error) {
+        console.error(error);
+
+        patternMessage.textContent =
+            "Verification failed. Please try again.";
+    }
+}
   
 function runHtml(){
 
@@ -2492,8 +2553,8 @@ const pasteId = getPasteId();
    const params = new URLSearchParams(window.location.search);
 const version = params.get("version");
 
-async function loadPaste(unlockedPaste = null) {
-
+async function loadPaste(unlockedPaste = null,patternVerified) {
+if(!patternVerified){
 try {
 
     let data;
@@ -2530,6 +2591,19 @@ try {
         data = await response.json();
     }
 
+// CHECK PATTERN PROTECTION
+if (data.pattern === true && !unlockedPaste) {
+
+    window._pasteData = data;
+
+    showPatternModal();
+
+    return;
+}
+}else{
+    data=patternVerified
+    }
+    
     // CHECK PASSWORD BEFORE DECRYPTION
     if (data.password && !unlockedPaste) {
 
