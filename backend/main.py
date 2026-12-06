@@ -121,6 +121,12 @@ class EncryptedImage(BaseModel):
     url: EncryptedField
     type: str
 
+class PatternVerify(BaseModel):
+    pattern: list[int] = Field(
+        min_length=4,
+        max_length=9
+    )
+
 
 class PasteCreate(BaseModel):
     title: str | EncryptedField
@@ -492,83 +498,181 @@ async def search(
             status_code=500
         )
         
+
 @app.post("/p/{paste_id}/verify-pattern")
 async def verify_pattern(
     paste_id: str,
     body: PatternVerify,
     request: Request
 ):
-    paste = None
-
-    if ObjectId.is_valid(paste_id):
-        paste = pastes_collection.find_one({
-            "_id": ObjectId(paste_id)
-        })
-
-    if not paste:
-        paste = pastes_collection.find_one({
-            "custom_id": paste_id
-        })
-
-    if not paste:
-        raise HTTPException(404, "Paste not found")
-
-    if not paste.get("pattern_enabled"):
-        raise HTTPException(
-            400,
-            "Pattern lock is not enabled"
-        )
-
-    # Validate the pattern
-    pattern = body.pattern
-
-    if (
-        len(pattern) < 4
-        or len(pattern) > 9
-        or any(
-            not isinstance(n, int)
-            or isinstance(n, bool)
-            or n < 0
-            or n > 8
-            for n in pattern
-        )
-        or len(set(pattern)) != len(pattern)
-    ):
-        raise HTTPException(
-            400,
-            "Invalid pattern"
-        )
-
-    # Verify against the stored Argon2 hash
     try:
-        matched = ph.verify(
-            paste["pattern_hash"],
-            ",".join(map(str, pattern))
-        )
-    except VerifyMismatchError:
-        matched = False
+        # FIND PASTE
+        paste = None
 
-    if not matched:
+        if ObjectId.is_valid(paste_id):
+            paste = pastes_collection.find_one({
+                "_id": ObjectId(paste_id)
+            })
+
+        if not paste:
+            paste = pastes_collection.find_one({
+                "custom_id": paste_id
+            })
+
+        if not paste:
+            raise HTTPException(404, "Paste not found")
+
+        # CHECK WHETHER PATTERN EXISTS
+        stored_pattern = paste.get("pattern")
+
+        if not stored_pattern:
+            raise HTTPException(
+                400,
+                "Pattern lock is not enabled"
+            )
+
+        # VALIDATE PATTERN
+        pattern = body.pattern
+
+        if (
+            any(
+                isinstance(n, bool)
+                or n < 0
+                or n > 8
+                for n in pattern
+            )
+            or len(set(pattern)) != len(pattern)
+        ):
+            raise HTTPException(
+                400,
+                "Invalid pattern"
+            )
+
+        # VERIFY PATTERN
+        try:
+            matched = ph.verify(
+                stored_pattern,
+                ",".join(map(str, pattern))
+            )
+
+        except VerifyMismatchError:
+            matched = False
+
+        if not matched:
+
+            pastes_collection.update_one(
+                {"_id": paste["_id"]},
+                {
+                    "$inc": {
+                        "analytics.failed_patterns": 1
+                    }
+                }
+            )
+
+            return {
+                "success": False
+            }
+
+        # PRIVATE PASTE CHECK
+        if paste.get("visibility") == "private":
+
+            token = request.cookies.get("session")
+
+            if not token:
+                raise HTTPException(
+                    404,
+                    "Paste not found"
+                )
+
+            payload = decode_token(token)
+
+            if not payload:
+                raise HTTPException(
+                    401,
+                    "Invalid token"
+                )
+
+            email_key = payload["email"].replace(".", "_")
+
+            if email_key != paste.get("user_email_key"):
+                raise HTTPException(
+                    404,
+                    "Paste not found"
+                )
+
+        # ANALYTICS
+        now = datetime.now(timezone.utc).timestamp()
+
+        visitor_data = {
+            "ip": request.client.host if request.client else "Unknown",
+            "timestamp": now,
+            "user_agent": request.headers.get(
+                "user-agent",
+                "Unknown"
+            )
+        }
+
         pastes_collection.update_one(
             {"_id": paste["_id"]},
             {
                 "$inc": {
-                    "analytics.failed_patterns": 1
+                    "analytics.views": 1
+                },
+                "$push": {
+                    "analytics.visitors": visitor_data
+                },
+                "$set": {
+                    "analytics.last_viewed": now
                 }
             }
         )
 
+        # PREPARE RESPONSE
+        mongo_id = paste["_id"]
+
+        paste["_id"] = str(mongo_id)
+
+        # NEVER EXPOSE HASHES
+        paste.pop("pattern", None)
+
+        # NEVER EXPOSE PASSWORD HASH
+        if paste.get("password"):
+            paste["password"] = True
+
+        # BURN AFTER READ
+        if paste.get("burn_after_read"):
+
+            pastes_collection.delete_one({
+                "_id": mongo_id
+            })
+
+            users_collection.update_one(
+                {
+                    "email_key": paste.get("user_email_key")
+                },
+                {
+                    "$pull": {
+                        "pastes": str(mongo_id)
+                    }
+                }
+            )
+
         return {
-            "success": False
+            "success": True,
+            "paste": paste
         }
 
-    # Do not return content here yet:
-    # existing access checks, password checks,
-    # E2EE handling and burn logic must be integrated.
+    except HTTPException:
+        raise
 
-    return {
-        "success": True
-    }
+    except Exception:
+        print("VERIFY PATTERN ERROR:")
+        print(traceback.format_exc())
+
+        raise HTTPException(
+            status_code=500,
+            detail="Internal server error"
+        )
 
 @app.get("/images/{paste_id}")
 async def get_images(paste_id: str):
@@ -1069,7 +1173,11 @@ async def create_paste_logic(
         paste_data["password"] = hash_password( paste_data["password"])
 
     # FINAL DOC
+    pattern_hash = hash_password(
+        ",".join(map(str, pattern)))
+    
     paste_data.update({
+        "pattern": pattern_hash,
         "forked_from": paste_data.get("forked_from"),
         
         "is_fork": paste_data.get("is_fork", False),
@@ -1103,6 +1211,7 @@ async def create_paste_logic(
             "shares": 0,
 
             "failed_passwords": 0,
+            "failed_patterns": 0,
 
             "last_viewed": None,
 
