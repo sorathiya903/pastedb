@@ -1089,7 +1089,7 @@ async def create_paste_logic(
     paste_data: dict,
     user_data: dict
 ):
-    print(paste_data)
+    
 
     email_key = user_data["email"].replace(".", "_")
 
@@ -1169,6 +1169,15 @@ async def create_paste_logic(
             )
 
     # PASSWORD HASH
+    
+    password = paste_data.get("password")
+
+    if password:
+        paste_data["password"] = hash_password(password)
+    else:
+        paste_data["password"] = None
+
+# PATTERN HASH
     pattern = paste_data.get("pattern")
 
     pattern_hash = None
