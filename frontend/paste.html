@@ -43,6 +43,57 @@ if(debug){
   <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js"></script>
   <link rel="icon" type="image/png" href="/favicon.png">
 <style>
+
+    .pattern-progress {
+    display: none;
+    margin: 18px 0;
+}
+
+.pattern-progress-spinner {
+    width: 30px;
+    height: 30px;
+    border: 3px solid #e2e8f0;
+    border-top-color: #6366f1;
+    border-radius: 50%;
+    margin: 0 auto 14px;
+    animation: patternSpin .7s linear infinite;
+}
+
+.pattern-progress-track {
+    height: 5px;
+    width: 100%;
+    background: #e2e8f0;
+    border-radius: 20px;
+    overflow: hidden;
+}
+
+.pattern-progress-fill {
+    width: 35%;
+    height: 100%;
+    background: #6366f1;
+    border-radius: 20px;
+    animation: patternProgress 1.2s ease-in-out infinite;
+}
+
+#patternProgressText {
+    font-size: 12px;
+    color: #64748b;
+    margin-top: 10px;
+}
+
+@keyframes patternSpin {
+    to { transform: rotate(360deg); }
+}
+
+@keyframes patternProgress {
+    0% { transform: translateX(-110%); }
+    100% { transform: translateX(300%); }
+}
+
+#verifyPatternBtn:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+}
 #explainCodeBtn:disabled{
   opacity:.6;
   cursor:not-allowed;
@@ -1383,10 +1434,29 @@ background:#384152;
 
         <p id="patternMessage">
             Draw your unlock pattern to view this paste.
-        </p>
+        </p><div id="patternProgress" class="pattern-progress">
+
+    <div class="pattern-progress-spinner"></div>
+
+    <div class="pattern-progress-track">
+        <div class="pattern-progress-fill"></div>
+    </div>
+
+    <p id="patternProgressText">Verifying pattern...</p>
+
+</div>
 
         <div class="pattern-grid" id="patternGrid">
             <svg class="pattern-lines" id="patternSvg">
+             <line
+    id="patternActiveLine"
+    x1="0" y1="0"
+    x2="0" y2="0"
+    stroke="#6366f1"
+    stroke-width="5"
+    stroke-linecap="round"
+    opacity="0"
+/>
                 <polyline
                     id="patternPolyline"
                     points=""
@@ -2284,7 +2354,28 @@ function getIntermediateDots(from, to) {
 
     return result;
 }
+const patternActiveLine = document.getElementById("patternActiveLine");
 
+function updateActiveLine(event) {
+    if (!isDrawingPattern || selectedPattern.length === 0) return;
+
+    const lastIndex = selectedPattern[selectedPattern.length - 1];
+
+    const gridRect = patternGrid.getBoundingClientRect();
+    const dotRect = dots[lastIndex].getBoundingClientRect();
+
+    const x1 = dotRect.left + dotRect.width / 2 - gridRect.left;
+    const y1 = dotRect.top + dotRect.height / 2 - gridRect.top;
+
+    const x2 = event.clientX - gridRect.left;
+    const y2 = event.clientY - gridRect.top;
+
+    patternActiveLine.setAttribute("x1", x1);
+    patternActiveLine.setAttribute("y1", y1);
+    patternActiveLine.setAttribute("x2", x2);
+    patternActiveLine.setAttribute("y2", y2);
+    patternActiveLine.setAttribute("opacity", "1");
+}
 function addPatternDot(index) {
     if (selectedPattern.includes(index)) return;
 
@@ -2326,6 +2417,7 @@ function resetPattern() {
     dots.forEach(dot => dot.classList.remove("active"));
 
     patternPolyline.setAttribute("points", "");
+    patternActiveLine.setAttribute("opacity", "0");
 }
 
 function getDotFromPointer(event) {
@@ -2362,10 +2454,14 @@ patternGrid.addEventListener("pointermove", event => {
     if (index !== null) {
         selectPatternDot(index);
     }
+
+    updateActiveLine(event);
 });
 
 document.addEventListener("pointerup", () => {
     isDrawingPattern = false;
+
+    patternActiveLine.setAttribute("opacity", "0");
 });
 const codeBlock =
     document.getElementById("codeBlock")
@@ -2531,13 +2627,20 @@ function hidePatternModal() {
 
     resetPattern();
 }
-async function submitPattern() {
+
+ function submitPattern() {
 
     if (selectedPattern.length < 4) {
-        patternMessage.textContent =
-            "Select at least 4 dots.";
+        patternMessage.textContent = "Select at least 4 dots.";
         return;
     }
+
+    const verifyBtn = document.getElementById("verifyPatternBtn");
+    const progress = document.getElementById("patternProgress");
+
+    verifyBtn.disabled = true;
+    progress.style.display = "block";
+    patternMessage.textContent = "Checking your pattern...";
 
     try {
         const response = await fetch(
@@ -2557,22 +2660,46 @@ async function submitPattern() {
         const result = await response.json();
 
         if (!response.ok || !result.success) {
+
+            progress.style.display = "none";
+
             patternMessage.textContent =
-                "Incorrect pattern. Try again.";
+                "✕ Incorrect pattern. Please try again.";
+
+            patternMessage.style.color = "#dc2626";
 
             resetPattern();
+
             return;
         }
 
+        document.getElementById("patternProgressText").textContent =
+            "Pattern verified!";
+
+        patternMessage.textContent = "✓ Pattern correct";
+        patternMessage.style.color = "#16a34a";
+
+        await new Promise(resolve => setTimeout(resolve, 600));
+
         hidePatternModal();
 
-        await loadPaste(null,patternVerified=result.paste);
+        // Pass the already-verified paste to loadPaste.
+        await loadPaste(result.paste);
 
     } catch (error) {
+
         console.error(error);
 
+        progress.style.display = "none";
+
         patternMessage.textContent =
-            "Verification failed. Please try again.";
+            "Unable to verify. Please try again.";
+
+        patternMessage.style.color = "#dc2626";
+
+    } finally {
+
+        verifyBtn.disabled = false;
     }
 }
   
