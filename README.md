@@ -41,11 +41,14 @@ PasteDB supports **End-to-End Encrypted (E2EE)** pastes for maximum privacy.
 - Dedicated image viewer.
 - View images associated with a paste.
 
-🔒 Privacy Controls
+🔒 Privacy & Access Controls
 
-- Public and private pastes.
-- Password-protected pastes.
-- Optional expiration times.
+- 🌍 Public and private pastes.
+- 🔑 Password-protected pastes.
+- 🔢 3×3 Pattern Lock — Protect pastes with an Android-style pattern verification system.
+- 🔐 Dual Protection — Combine password and pattern verification for an additional access-control layer.
+- ⏳ Optional expiration times.
+- 🔥 Burn-after-read support for temporary sharing.
 
 👤 User Dashboard
 
@@ -162,6 +165,33 @@ Planned/experimental features include:
 - 🔐 Host-controlled access.
 - 👤 Editor and viewer roles.
 - ✅ Join-request approval by the host.
+
+
+### 🔢 Pattern Lock Protection
+
+Add an additional layer of access control to your shared pastes with an Android-style 3×3 pattern lock.
+
+* 🔐 Protect pastes using a custom pattern.
+* 🔢 Interactive 3×3 grid with pattern drawing.
+* 🔑 Use pattern protection independently of password protection.
+* 🛡️ Enable both pattern and password protection on the same paste.
+* 🔄 Separate verification steps for each enabled protection method.
+* 🚫 Protected paste content is not returned before the required verification steps are completed.
+
+
+
+**Supported protection modes:**
+
+
+| **Mode** | **Verification** |
+|---|---|
+| **No protection** | Direct access |
+| **Password only** | Password verification |
+| **Pattern only** | Pattern verification |
+| **Both** | Pattern + password verification |
+
+
+Pattern verification is handled through a dedicated backend endpoint, keeping the access-control flow separate from normal paste retrieval.
 
 
 
