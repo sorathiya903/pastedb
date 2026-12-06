@@ -6,7 +6,7 @@ This documentation explains the architecture, workflows, and implementation of P
 
 ## 🔐 Privacy & Security
 
-* (End-to-End Encryption (E2EE))[E2EE.md]
+* [End-to-End Encryption (E2EE)](E2EE.md)
 * Pattern Lock & Password Protection P
 * Burn After Read P
 * Trusted Device Sync P
