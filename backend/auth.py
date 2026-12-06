@@ -464,7 +464,7 @@ async def get_paste(
 
         # CHECK PASSWORD
         has_password = bool(paste.get("password"))
-        if paste.get("pattern_enabled"):
+        if paste.get("pattern"):
             return {
                 "pattern": True    }
 
