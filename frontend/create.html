@@ -3754,6 +3754,17 @@ pasteData.images = [
     ...existingImages,
     ...newUrls
 ];
+if (enablePattern.checked) {
+    if (selectedPattern.length < 4) {
+        alert("Select at least 4 dots.");
+        return;
+    }
+
+    pasteData.pattern = selectedPattern;
+} else {
+    pasteData.pattern = null;
+}
+  
 
   const wasEncrypted = originalPaste?.e2ee || false;
   createBtn.disabled =true;
