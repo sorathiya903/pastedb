@@ -122,6 +122,43 @@ if(localStorage.getItem("theme")==="dark"){
 <meta name="msvalidate.01" content="0E9393C673E8CAAC7ADCBD5CAB4C3B1E" />
   
   <style>
+
+    .pattern-container {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.pattern-container.show {
+  display: flex;
+}
+
+.pattern-grid {
+  width: min(260px, 100%);
+  aspect-ratio: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  place-items: center;
+  touch-action: none;
+  user-select: none;
+}
+
+.pattern-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--muted);
+  background: transparent;
+  cursor: pointer;
+  position: relative;
+}
+
+.pattern-dot.active {
+  background: var(--text);
+  border-color: var(--text);
+  box-shadow: 0 0 0 7px rgba(99, 102, 241, 0.15);
+}
     
 .pdb-secret-overlay {
     position: fixed;
@@ -2555,6 +2592,37 @@ background:#ef4444;
 
   </div>
           </div>
+
+          <div class="password-box pattern-box">
+
+  <div class="password-header">
+    <div class="password-title">
+      <span>Pattern Lock</span>
+      <span id="patternStatus" class="pwd-status">Disabled</span>
+    </div>
+
+    <label class="switch">
+      <input type="checkbox" id="enablePattern">
+      <span class="slider"></span>
+    </label>
+  </div>
+
+  <div id="patternContainer" class="pattern-container">
+
+    <p>Draw a pattern using at least 4 dots.</p>
+
+    <div id="patternGrid" class="pattern-grid">
+    </div>
+
+    <button type="button" id="clearPattern" class="strong-btn">
+      Clear Pattern
+    </button>
+
+    <p id="patternMessage"></p>
+
+  </div>
+
+</div>
           
             <div class="option-row" style="display:none;" id="saveVersionRow">
     <label class="checkbox-label">
