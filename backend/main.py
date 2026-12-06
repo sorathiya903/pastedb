@@ -131,6 +131,7 @@ class PatternVerify(BaseModel):
 class PasteCreate(BaseModel):
     title: str | EncryptedField
     content: str | EncryptedField
+    pattern: list[int] | None = None
     images: list[str | EncryptedField | EncryptedImage]
     encrypted_pek: Optional[EncryptedField] = None
     
@@ -1173,6 +1174,15 @@ async def create_paste_logic(
         paste_data["password"] = hash_password( paste_data["password"])
 
     # FINAL DOC
+    if data.pattern is not None:
+        if not 4 <= len(data.pattern) <= 9:
+            raise HTTPException(400, "Invalid pattern length")
+
+        if len(set(data.pattern)) != len(data.pattern):
+            raise HTTPException(400, "Duplicate dots")
+
+        if any(dot < 0 or dot > 8 for dot in data.pattern):
+            raise HTTPException(400, "Invalid dot")
     pattern_hash = hash_password(
         ",".join(map(str, pattern)))
     
@@ -1560,7 +1570,24 @@ def update_paste(paste_id: str, data: dict, user=Depends(get_current_user)):
     else:
         update_data["encrypted_pek"] = None
 
-    #  HANDLE PASSWORD IN EDIT
+    #  HANDLE PASSWORD and pattern IN EDIT
+    if data.pattern is not None:
+        if not 4 <= len(data.pattern) <= 9:
+            raise HTTPException(400, "Invalid pattern length")
+
+        if len(set(data.pattern)) != len(data.pattern):
+            raise HTTPException(400, "Duplicate dots") 
+
+        if any(dot < 0 or dot > 8 for dot in data.pattern):
+            raise HTTPException(400, "Invalid dot")
+
+        pattern_hash = None
+
+
+        pattern_string = ",".join(map(str, data.pattern))
+        pattern_hash = hash_password(pattern_string)
+        update_data["pattern"] = pattern_hash
+    
     if "password" in data:
         # new password entered
         if data.get('password'):
