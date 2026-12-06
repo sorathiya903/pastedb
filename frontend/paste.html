@@ -2246,6 +2246,127 @@ Cancel
   </div>
   
 <script>
+    const patternGrid = document.getElementById("patternGrid");
+const patternMessage = document.getElementById("patternMessage");
+const patternPolyline = document.getElementById("patternPolyline");
+
+const dots = Array.from(
+    patternGrid.querySelectorAll(".pattern-dot")
+);
+
+let selectedPattern = [];
+let isDrawingPattern = false;
+
+function getIntermediateDots(from, to) {
+    const r1 = Math.floor(from / 3);
+    const c1 = from % 3;
+
+    const r2 = Math.floor(to / 3);
+    const c2 = to % 3;
+
+    const dr = r2 - r1;
+    const dc = c2 - c1;
+
+    const gcd = (a, b) => b === 0 ? a : gcd(b, a % b);
+
+    const steps = gcd(Math.abs(dr), Math.abs(dc));
+
+    if (steps <= 1) return [];
+
+    const result = [];
+
+    for (let i = 1; i < steps; i++) {
+        result.push(
+            (r1 + (dr / steps) * i) * 3 +
+            (c1 + (dc / steps) * i)
+        );
+    }
+
+    return result;
+}
+
+function addPatternDot(index) {
+    if (selectedPattern.includes(index)) return;
+
+    selectedPattern.push(index);
+
+    dots[index].classList.add("active");
+
+    updatePatternLine();
+}
+
+function selectPatternDot(index) {
+    if (selectedPattern.length > 0) {
+        const last = selectedPattern[selectedPattern.length - 1];
+
+        getIntermediateDots(last, index).forEach(addPatternDot);
+    }
+
+    addPatternDot(index);
+}
+
+function updatePatternLine() {
+    const gridRect = patternGrid.getBoundingClientRect();
+
+    const points = selectedPattern.map(index => {
+        const rect = dots[index].getBoundingClientRect();
+
+        const x = rect.left + rect.width / 2 - gridRect.left;
+        const y = rect.top + rect.height / 2 - gridRect.top;
+
+        return `${x},${y}`;
+    });
+
+    patternPolyline.setAttribute("points", points.join(" "));
+}
+
+function resetPattern() {
+    selectedPattern = [];
+
+    dots.forEach(dot => dot.classList.remove("active"));
+
+    patternPolyline.setAttribute("points", "");
+}
+
+function getDotFromPointer(event) {
+    const element = document.elementFromPoint(
+        event.clientX,
+        event.clientY
+    );
+
+    const dot = element?.closest(".pattern-dot");
+
+    if (!dot || !patternGrid.contains(dot)) return null;
+
+    return Number(dot.dataset.index);
+}
+
+patternGrid.addEventListener("pointerdown", event => {
+    const index = getDotFromPointer(event);
+
+    if (index === null) return;
+
+    event.preventDefault();
+
+    resetPattern();
+    isDrawingPattern = true;
+
+    selectPatternDot(index);
+});
+
+patternGrid.addEventListener("pointermove", event => {
+    if (!isDrawingPattern) return;
+
+    const index = getDotFromPointer(event);
+
+    if (index !== null) {
+        selectPatternDot(index);
+    }
+});
+
+document.addEventListener("pointerup", () => {
+    isDrawingPattern = false;
+});
 const codeBlock =
     document.getElementById("codeBlock")
 
@@ -2380,7 +2501,15 @@ iframe.srcdoc =
 
 
     document.getElementById("verifyPatternBtn")
-    .addEventListener("click", submitPattern);
+    .addEventListener("click", () => {
+        if (selectedPattern.length < 4) {
+            patternMessage.textContent =
+                "Select at least 4 dots.";
+            return;
+        }
+
+        submitPattern();
+    });
     }
 
     function showPatternModal() {
