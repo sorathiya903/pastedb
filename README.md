@@ -11,6 +11,12 @@
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 [![Measured on Legit.Show](https://legit.show/badge/pastedb-netlify-app.svg)](https://legit.show/s/pastedb-netlify-app)
 
+
+![GitHub stars](https://img.shields.io/github/stars/sorathiya903/pastedb)
+![GitHub forks](https://img.shields.io/github/forks/sorathiya903/pastedb)
+![GitHub issues](https://img.shields.io/github/issues/sorathiya903/pastedb)
+![GitHub last commit](https://img.shields.io/github/last-commit/sorathiya903/pastedb)
+
 ---
 
 ✨ Features
@@ -302,6 +308,20 @@ Nearby Transfer requires **location permission on both the sender and receiver**
 - Website: https://pastedb.netlify.app
 - Backend API: Hosted on Render
 - Repository: https://github.com/sorathiya903/pastedb
+
+---
+
+## How user go through?
+flowchart TD
+    A[PasteDB Users] --> B[Frontend]
+    B --> C[FastAPI Backend]
+    C --> D[(MongoDB)]
+    C --> E[Cloudinary]
+
+    F[CLI] --> C
+    G[VS Code Extension] --> C
+    H[Node.js SDK] --> C
+    I[Python SDK] --> C
 
 ---
 
