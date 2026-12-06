@@ -600,7 +600,9 @@ async def verify_pattern(
                     404,
                     "Paste not found"
                 )
-
+        # CHECK PASSWORD PROTECTION
+        if paste.get("password"):
+            return {    "success": True,      "password": True   }
         # ANALYTICS
         now = datetime.now(timezone.utc).timestamp()
 
