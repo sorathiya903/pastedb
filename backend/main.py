@@ -1174,7 +1174,7 @@ async def create_paste_logic(
         paste_data["password"] = hash_password( paste_data["password"])
 
     # FINAL DOC
-    if data.pattern is not None:
+    if paste_data.get("pattern") is not None:
         if not 4 <= len(data.pattern) <= 9:
             raise HTTPException(400, "Invalid pattern length")
 
