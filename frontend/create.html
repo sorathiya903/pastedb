@@ -2715,50 +2715,138 @@ background:#ef4444;
         
 const params =
   new URLSearchParams(window.location.search)
+// ===============================
+// PATTERN LOCK
+// ===============================
 
-if (params.get("t") === "r") {
-    const texta = document.getElementById("code");
+const enablePattern = document.getElementById("enablePattern");
+const patternContainer = document.getElementById("patternContainer");
+const patternGrid = document.getElementById("patternGrid");
+const patternStatus = document.getElementById("patternStatus");
+const patternMessage = document.getElementById("patternMessage");
+const clearPatternBtn = document.getElementById("clearPattern");
 
-    if (texta) {
-        texta.value = `# PDB Hackathon August 2026 — Submission
+let selectedPattern = [];
+let isDrawingPattern = false;
 
-## Project Name
-Enter your project name here.
+// Generate 9 dots
+patternGrid.innerHTML = "";
 
-## Participant
-Your name / username
+for (let i = 0; i < 9; i++) {
+    const dot = document.createElement("div");
 
-## Project Description
-Briefly describe what your project does.
+    dot.className = "pattern-dot";
+    dot.dataset.index = i;
 
-## Features
-- Feature 1
-- Feature 2
-- Feature 3
-
-## Tech Stack
-HTML, CSS, JavaScript, etc.
-
-## GitHub
-https://github.com/your-username/your-repository
-
-## Demo
-Add your demo link here if available.
-
-## How It Works Offline
-Explain how your web app works without an internet connection.
-
-## How to Run
-Explain how judges can download/run your project and test it offline.
-
-## Why Is It Useful?
-Explain the problem your project solves and why it is useful.
-
-## Additional Information
-Anything else you want the judges to know.
-`;
-    }
+    patternGrid.appendChild(dot);
 }
+
+// Toggle pattern container
+enablePattern.addEventListener("change", () => {
+
+    const enabled = enablePattern.checked;
+
+    patternContainer.classList.toggle("show", enabled);
+
+    patternStatus.textContent = enabled
+        ? "Enabled"
+        : "Disabled";
+
+    if (!enabled) {
+        resetPattern();
+    }
+});
+
+// Select a dot
+function selectPatternDot(index) {
+
+    if (selectedPattern.includes(index)) return;
+
+    selectedPattern.push(index);
+
+    const dot = patternGrid.querySelector(
+        `[data-index="${index}"]`
+    );
+
+    if (dot) {
+        dot.classList.add("active");
+    }
+
+    patternMessage.textContent =
+        `${selectedPattern.length} dots selected`;
+}
+
+// Start drawing
+patternGrid.addEventListener("pointerdown", (e) => {
+
+    const dot = e.target.closest(".pattern-dot");
+
+    if (!dot || !enablePattern.checked) return;
+
+    e.preventDefault();
+
+    resetPattern();
+
+    isDrawingPattern = true;
+
+    selectPatternDot(Number(dot.dataset.index));
+});
+
+// Continue drawing
+document.addEventListener("pointermove", (e) => {
+
+    if (!isDrawingPattern) return;
+
+    const element = document.elementFromPoint(
+        e.clientX,
+        e.clientY
+    );
+
+    const dot = element?.closest(".pattern-dot");
+
+    if (!dot || !patternGrid.contains(dot)) return;
+
+    selectPatternDot(Number(dot.dataset.index));
+});
+
+// Finish drawing
+document.addEventListener("pointerup", () => {
+
+    if (!isDrawingPattern) return;
+
+    isDrawingPattern = false;
+
+    if (selectedPattern.length < 4) {
+
+        patternMessage.textContent =
+            "Select at least 4 dots.";
+
+        return;
+    }
+
+    patternMessage.textContent =
+        "Pattern selected successfully.";
+
+    console.log("Selected pattern:", selectedPattern);
+
+});
+
+// Clear pattern
+function resetPattern() {
+
+    selectedPattern = [];
+
+    patternGrid
+        .querySelectorAll(".pattern-dot")
+        .forEach(dot => {
+            dot.classList.remove("active");
+        });
+
+    patternMessage.textContent = "";
+}
+
+clearPatternBtn.addEventListener("click", resetPattern);
+
 const editId =
   params.get("edit")
     if (editId) {
