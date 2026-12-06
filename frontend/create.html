@@ -122,6 +122,55 @@ if(localStorage.getItem("theme")==="dark"){
 <meta name="msvalidate.01" content="0E9393C673E8CAAC7ADCBD5CAB4C3B1E" />
   
   <style>
+.pattern-grid {
+    position: relative;
+    width: 260px;
+    max-width: 100%;
+    aspect-ratio: 1;
+
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+
+    place-items: center;
+
+    touch-action: none;
+    user-select: none;
+}
+
+.pattern-lines {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+
+    pointer-events: none;
+    z-index: 1;
+
+    overflow: visible;
+}
+
+.pattern-dot {
+    position: relative;
+    z-index: 2;
+
+    width: 22px;
+    height: 22px;
+
+    border: 2px solid #999;
+    border-radius: 50%;
+    background: transparent;
+
+    padding: 0;
+    cursor: pointer;
+}
+
+.pattern-dot.active {
+    background: #6366f1;
+    border-color: #6366f1;
+    box-shadow: 0 0 0 7px rgba(99, 102, 241, 0.2);
+}
+    
 
     .pattern-container {
   display: none;
@@ -134,31 +183,7 @@ if(localStorage.getItem("theme")==="dark"){
   display: flex;
 }
 
-.pattern-grid {
-  width: min(260px, 100%);
-  aspect-ratio: 1;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  place-items: center;
-  touch-action: none;
-  user-select: none;
-}
 
-.pattern-dot {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 2px solid var(--muted);
-  background: transparent;
-  cursor: pointer;
-  position: relative;
-}
-
-.pattern-dot.active {
-  background: var(--text);
-  border-color: var(--text);
-  box-shadow: 0 0 0 7px rgba(99, 102, 241, 0.15);
-}
     
 .pdb-secret-overlay {
     position: fixed;
