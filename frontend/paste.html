@@ -2817,9 +2817,9 @@ const pasteId = getPasteId();
 const version = params.get("version");
 
 async function loadPaste(unlockedPaste = null,patternVerified) {
-if(!patternVerified){
-try {
 
+try {
+if(!patternVerified){
     let data;
 
     // IF CONTENT WAS ALREADY RETURNED BY VERIFY ROUTE
