@@ -2718,7 +2718,33 @@ const params =
 // ===============================
 // PATTERN LOCK
 // ===============================
+function getIntermediateDots(from, to) {
+  const r1 = Math.floor(from / 3);
+  const c1 = from % 3;
 
+  const r2 = Math.floor(to / 3);
+  const c2 = to % 3;
+
+  const dr = r2 - r1;
+  const dc = c2 - c1;
+
+  const gcd = (a, b) => b === 0 ? a : gcd(b, a % b);
+
+  const steps = gcd(Math.abs(dr), Math.abs(dc));
+
+  if (steps <= 1) return [];
+
+  const result = [];
+
+  for (let i = 1; i < steps; i++) {
+    const row = r1 + (dr / steps) * i;
+    const col = c1 + (dc / steps) * i;
+
+    result.push(row * 3 + col);
+  }
+
+  return result;
+}
 const enablePattern = document.getElementById("enablePattern");
 const patternContainer = document.getElementById("patternContainer");
 const patternGrid = document.getElementById("patternGrid");
@@ -2759,21 +2785,39 @@ enablePattern.addEventListener("change", () => {
 
 // Select a dot
 function selectPatternDot(index) {
+  if (selectedPattern.includes(index)) return;
 
-    if (selectedPattern.includes(index)) return;
+  if (selectedPattern.length > 0) {
+    const previous = selectedPattern[selectedPattern.length - 1];
 
-    selectedPattern.push(index);
+    const intermediate = getIntermediateDots(previous, index);
 
-    const dot = patternGrid.querySelector(
-        `[data-index="${index}"]`
-    );
+    intermediate.forEach(dotIndex => {
+      if (!selectedPattern.includes(dotIndex)) {
+        addPatternDot(dotIndex);
+      }
+    });
+  }
 
-    if (dot) {
-        dot.classList.add("active");
-    }
+  addPatternDot(index);
+}
 
-    patternMessage.textContent =
-        `${selectedPattern.length} dots selected`;
+function addPatternDot(index) {
+  if (selectedPattern.includes(index)) return;
+
+  selectedPattern.push(index);
+
+  dots[index].classList.add("active");
+
+  // Small vibration for each selected dot
+  if (navigator.vibrate) {
+    navigator.vibrate(20);
+  }
+
+  updatePatternLine();
+
+  patternMessage.textContent =
+    `${selectedPattern.length} dots selected`;
 }
 
 // Start drawing
