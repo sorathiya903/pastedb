@@ -2628,7 +2628,7 @@ function hidePatternModal() {
     resetPattern();
 }
 
- function submitPattern() {
+ async function submitPattern() {
 
     if (selectedPattern.length < 4) {
         patternMessage.textContent = "Select at least 4 dots.";
