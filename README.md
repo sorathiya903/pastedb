@@ -311,17 +311,28 @@ Nearby Transfer requires **location permission on both the sender and receiver**
 
 ---
 
-## How user go through?
-flowchart TD
-    A[PasteDB Users] --> B[Frontend]
-    B --> C[FastAPI Backend]
-    C --> D[(MongoDB)]
-    C --> E[Cloudinary]
+## 🔄 How Users Interact with PasteDB
 
-    F[CLI] --> C
-    G[VS Code Extension] --> C
-    H[Node.js SDK] --> C
-    I[Python SDK] --> C
+PasteDB supports multiple ways to interact with its backend, including the website and developer tools.
+
+```mermaid
+flowchart TD
+    A["PasteDB Users"] --> B["Website / Frontend"]
+    B --> C["FastAPI Backend"]
+
+    D["PasteDB CLI"] --> C
+    E["VS Code Extension"] --> C
+    F["Node.js SDK"] --> C
+    G["Python SDK"] --> C
+
+    C --> H[("MongoDB")]
+    C --> I["Cloudinary<br/>Image Storage"]
+
+    style A fill:#172554,stroke:#3b82f6,color:#fff
+    style C fill:#065f46,stroke:#10b981,color:#fff
+    style H fill:#064e3b,stroke:#10b981,color:#fff
+    style I fill:#312e81,stroke:#818cf8,color:#fff
+```
 
 ---
 
