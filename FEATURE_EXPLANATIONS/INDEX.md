@@ -22,7 +22,7 @@ This documentation explains the architecture, workflows, and implementation of P
 
 📡 Sharing & Connectivity
 
-* Nearby Transfer P
+* [Nearby Transfer](NEARBY_TRANSFER.md)
 
 ⸻
 
