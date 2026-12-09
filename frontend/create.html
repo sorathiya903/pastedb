@@ -3336,7 +3336,7 @@ async function loadPasteForEditing(editId){
   try{
 
     const response = await fetch(
-      `${API_URL}/p/${editId}`,
+      `${API_URL}/p/${editId}?edit=true`,
       {
         method: "GET",
         credentials: "include"
@@ -3643,7 +3643,7 @@ async function editPaste(editId, pasteData) {
     body: JSON.stringify(pasteData)
   };
 
-  let response = await fetch(`${API_URL}/paste/${editId}?edit=true`, requestOptions);
+  let response = await fetch(`${API_URL}/paste/${editId}`, requestOptions);
 
   // If the primary request fails with 401 Unauthenticated, try the fallback URL
   if (response.status === 401) {
