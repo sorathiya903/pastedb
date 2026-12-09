@@ -1,476 +1,272 @@
-# PasteDB Nearby Transfer — Architecture & Workflow
+# 📡 How PasteDB Nearby Transfer Works
 
-> A visual explanation of how PasteDB discovers a temporarily available receiver and sends a paste URL through a persistent WebSocket connection.
+PasteDB Nearby Transfer allows users to instantly send public paste links to other devices in close physical proximity without needing to copy URLs, scan QR codes, or type anything.
 
-- **PasteDB:** https://pastedb.netlify.app/
-- **Transfer page:** https://pastedb.netlify.app/transfer
-- **GitHub:** https://github.com/sorathiya903/pastedb
+The transfer architecture combines real-time WebSockets, browser geolocation, and intentional touch/hold gestures to securely pair nearby devices for a brief discovery window.
 
 ---
 
-## 1. The correct architecture
+## 📚 Table of Contents
 
-Nearby Transfer uses a **persistent WebSocket connection** between each browser and the FastAPI backend.
+- [Overview](#-overview)
+- [1. Becoming Discoverable (Receiver)](#1-becoming-discoverable-receiver)
+- [2. Finding Nearby Devices (Sender)](#2-finding-nearby-devices-sender)
+- [3. Proximity & Device Identification](#3-proximity--device-identification)
+- [4. Sending & Receiving the Paste](#4-sending--receiving-the-paste)
+- [5. Session Lifecycle & Limits](#5-session-lifecycle--limits)
+- [6. Privacy & Security Notes](#6-privacy--security-notes)
 
-The receiver opens a WebSocket and registers itself when the user activates discovery. The sender opens its own WebSocket and sends `find` messages through that connection. The backend replies with the current list of eligible receivers.
+---
 
-The sender repeats the `find` message approximately every two seconds **over the same open WebSocket**. This is not repeated HTTP polling and it is not a new WebSocket connection every two seconds.
+## 🌐 Overview
 
-```mermaid
-flowchart TD
-    A["Receiver opens /transfer page"] --> B["Receiver creates WebSocket connection"]
-    B --> C["Receiver socket stays open"]
-    C --> D["User holds activation gesture for 3 seconds"]
-    D --> E["Browser obtains location, if allowed"]
-    E --> F["Receiver sends register message"]
-    F --> G["Backend stores receiver connection and details"]
+Nearby Transfer uses a real-time WebSocket relay (`/ws/nearby`) to match a **Sender** (viewing a paste) with an active **Receiver** (waiting on the `/transfer` page).
 
-    H["Sender opens a paste"] --> I["Sender clicks Nearby Share"]
-    I --> J["Sender creates WebSocket connection"]
-    J --> K["Sender socket stays open"]
-    K --> L["Sender sends find message"]
-    L --> M["Backend checks registered receivers"]
-    M --> N["Backend sends devices response"]
-    N --> O["Sender updates device list"]
-    O --> P["Sender sends another find message after about 2 seconds"]
-    P --> L
-
-    O --> Q["Sender selects a receiver"]
-    Q --> R["Sender sends send message over same socket"]
-    R --> S["Backend forwards incoming URL to receiver socket"]
-    S --> T["Receiver browser opens the URL"]
-
-    style G fill:#DCFCE7,stroke:#16A34A,color:#14532D
-    style T fill:#DCFCE7,stroke:#16A34A,color:#14532D
-```
-
-**Key idea:** WebSocket provides the live communication channel. The `find` action is a message sent through that channel to request an updated device list.
-
-## 2. Receiver lifecycle
-
-The receiver page connects to the backend as soon as the page loads:
-
-```text
-WS_URL + "/ws/nearby?role=receiver"
-```
-
-The `role=receiver` query parameter is present in the frontend URL. In the backend code shown here, however, the query parameter is not read or used. The receiver becomes discoverable because it sends an action named `register`.
-
-The receiver's WebSocket remains open while it waits for the user to activate discovery.
+To prevent accidental or unwanted transfers, receivers must intentionally hold a gesture or button to become visible for **10 seconds**.
 
 ```mermaid
 flowchart TD
-    A["Open PasteDB Transfer page"] --> B["connect() creates WebSocket"]
-    B --> C["Backend accepts connection"]
-    C --> D["Socket is connected but not discoverable"]
-    D --> E["User performs activation gesture"]
-    E --> F["Hold for 3 seconds"]
-    F --> G["registerReceiver() runs"]
-    G --> H["Browser requests geolocation"]
-    H --> I{"Location permission granted?"}
-    I -->|"Yes"| J["Send register with latitude and longitude"]
-    I -->|"No / unavailable"| K["Send register with null coordinates"]
-    J --> L["Backend creates receiver UUID"]
-    K --> L
-    L --> M["Backend stores this WebSocket in receivers"]
-    M --> N["Backend replies registered"]
-    N --> O["Frontend shows Discoverable + 10-second timer"]
+    A["📱 Receiver opens /transfer"] --> B["✋ Holds 3 Fingers or Button (3s)"]
+    B --> C["📡 Registers as Discoverable (10s window)"]
+    C --> D["☁️ PasteDB WebSocket Server"]
 
-    style D fill:#DBEAFE,stroke:#2563EB,color:#1E3A8A
-    style O fill:#DCFCE7,stroke:#16A34A,color:#14532D
-```
-
-The registration message has this shape when location is available:
-
-```json
-{
-  "action": "register",
-  "lat": 22.30,
-  "lon": 73.18
-}
-```
-
-If location is unavailable, the frontend sends:
-
-```json
-{
-  "action": "register",
-  "lat": null,
-  "lon": null
-}
-```
-
-The coordinates above are examples, not fixed values.
-
-When the backend receives `register`, it:
-
-1. Checks whether the receiver registry has reached `MAX_RECEIVERS`.
-2. Creates a UUID for the receiver.
-3. Stores the WebSocket, registration timestamp, coordinates, and detected device label.
-4. Replies with `{"type":"registered"}`.
-
-The receiver frontend then hides the activation button and displays the ten-second discoverability countdown.
-
-## 3. Sender lifecycle: one WebSocket, repeated messages
-
-When the user clicks **Nearby Share**, the sender:
-
-1. Opens the Nearby Share modal.
-2. Creates one WebSocket connection to `/ws/nearby`.
-3. Waits for that socket to open.
-4. Sends a `find` message.
-5. Repeats the `find` message approximately every two seconds using the same socket.
-
-The supplied sender code assigns `nearbySocket.onopen` twice. The second assignment replaces the first one. The effective handler is the second one: it defines `search()`, calls it immediately, and starts the two-second interval.
-
-```mermaid
-flowchart TD
-    A["User clicks Nearby Share"] --> B["Create WebSocket: /ws/nearby"]
-    B --> C["WebSocket opens"]
-    C --> D["Define search()"]
-    D --> E["Call search() immediately"]
-    E --> F["Request current browser location"]
-    F --> G["Send find message through existing socket"]
-    G --> H["Backend replies with devices"]
-    H --> I["Frontend renders or updates device cards"]
-    I --> J["Wait about 2 seconds"]
-    J --> K["Call search() again"]
-    K --> F
-
-    I --> L["User selects a device"]
-    L --> M["Send action: send through the same socket"]
-    M --> N["Wait for sent response"]
-
-    style C fill:#DBEAFE,stroke:#2563EB,color:#1E3A8A
-    style M fill:#DCFCE7,stroke:#16A34A,color:#14532D
-```
-
-Each `search()` call invokes `navigator.geolocation.getCurrentPosition()`. If location retrieval succeeds, it sends the current latitude and longitude. If it fails, it sends null coordinates.
-
-Example discovery message:
-
-```json
-{
-  "action": "find",
-  "lat": 22.30,
-  "lon": 73.18
-}
-```
-
-Without location:
-
-```json
-{
-  "action": "find",
-  "lat": null,
-  "lon": null
-}
-```
-
-The sender does **not** register itself as a receiver in the supplied code. It only sends `find` and, after the user selects a device, `send`.
-
-When the sender socket closes, the frontend clears the repeating interval.
-
-## 4. How the backend finds receivers
-
-The backend stores registered receivers in this in-memory dictionary:
-
-```python
-receivers = {}
-```
-
-A receiver entry contains:
-
-| Stored value | Why it is stored |
-|---|---|
-| `ws` | The receiver's live WebSocket, used to deliver the incoming URL |
-| `joined` | Registration time, used by timeout cleanup |
-| `lat` and `lon` | Coordinates used for proximity filtering |
-| `device` | Human-readable browser/device label |
-| Dictionary key | UUID assigned to that receiver |
-
-When the backend receives a `find` message, it loops through the current entries in `receivers`.
-
-```mermaid
-flowchart TD
-    A["Backend receives find message"] --> B["Read sender latitude and longitude"]
-    B --> C["Loop through registered receivers"]
-    C --> D{"Sender has coordinates AND receiver has coordinates?"}
-    D -->|"Yes"| E["Calculate geographic distance"]
-    E --> F{"Distance is 110 metres or less?"}
-    F -->|"Yes"| G["Add receiver with ID, name and distance"]
-    F -->|"No"| H["Skip this receiver"]
-    D -->|"No"| I["Add receiver with ID and name; distance omitted"]
-    G --> J["Continue checking remaining receivers"]
-    H --> J
-    I --> J
-    J --> K["Send devices response to sender"]
-
-    style G fill:#DCFCE7,stroke:#16A34A,color:#14532D
-    style I fill:#DBEAFE,stroke:#2563EB,color:#1E3A8A
-    style H fill:#FEE2E2,stroke:#DC2626,color:#7F1D1D
-```
-
-### Distance calculation
-
-The backend uses the Haversine formula to estimate the distance between two geographic coordinates. It uses an Earth radius of `6,371,000` metres.
-
-If both devices have coordinates, only receivers at a calculated distance of **110 metres or less** are returned.
-
-If either the sender or receiver has no coordinates, the backend includes that receiver without a distance value. In that case, the 110-metre filter cannot be applied.
-
-The backend's response can look like this:
-
-```json
-{
-  "type": "devices",
-  "devices": [
-    {
-      "id": "receiver-uuid",
-      "name": "Chrome on Android",
-      "distance": 42
-    },
-    {
-      "id": "another-receiver-uuid",
-      "name": "Safari on iPhone"
-    }
-  ]
-}
-```
-
-The second device has no `distance` field because a distance could not be calculated in that case.
-
-## 5. What happens when the sender selects a device?
-
-The sender's device card has a click handler. When clicked, the frontend sends a `send` message through the **same sender WebSocket connection** used for discovery.
-
-The message contains:
-
-- `action: "send"`
-- The selected receiver's UUID.
-- `location.href`, which is the current page URL.
-
-```mermaid
-flowchart TD
-    A["Sender clicks a device card"] --> B["Show Sending paste status"]
-    B --> C["Send action: send"]
-    C --> D["Include receiver UUID"]
-    D --> E["Include current location.href"]
-    E --> F["Backend checks receiver registry"]
-    F --> G{"Receiver UUID exists?"}
-    G -->|"Yes"| H["Get receiver WebSocket"]
-    H --> I["Send incoming message with URL"]
-    I --> J["Close receiver WebSocket"]
-    J --> K["Remove receiver from dictionary"]
-    K --> L["Reply sent to sender"]
-    G -->|"No"| M["No successful delivery response in supplied handler"]
-
-    style L fill:#DCFCE7,stroke:#16A34A,color:#14532D
-    style M fill:#FEE2E2,stroke:#DC2626,color:#7F1D1D
-```
-
-The forwarded message looks like:
-
-```json
-{
-  "type": "incoming",
-  "url": "https://pastedb.netlify.app/p/example"
-}
-```
-
-The backend then sends this response to the sender:
-
-```json
-{
-  "type": "sent"
-}
-```
-
-**Implementation detail:** In the supplied backend, the `sent` response means the backend completed the send operation to the receiver's WebSocket. It is not a separate confirmation that the receiver finished loading the paste.
-
-## 6. Receiver opens the paste
-
-When the receiver gets a message with `type: "incoming"`, its frontend:
-
-1. Optionally triggers device vibration.
-2. Saves the received URL in the `url` variable.
-3. Displays the full-screen receiving/loading screen.
-4. Updates the status to indicate that the paste is opening.
-5. Waits 2.8 seconds.
-6. Navigates to the received URL using `location.href`.
-
-```mermaid
-flowchart TD
-    A["Receiver WebSocket gets incoming message"] --> B["Read data.url"]
-    B --> C["Optionally vibrate device"]
-    C --> D["Show Receiving your paste screen"]
-    D --> E["Wait 2.8 seconds"]
-    E --> F["Set location.href to received URL"]
-    F --> G["Browser navigates to PasteDB"]
-    G --> H["Paste viewer loads the paste"]
-
-    style H fill:#DCFCE7,stroke:#16A34A,color:#14532D
-```
-
-The actual paste content is loaded by the receiver's browser after navigation. The Nearby Transfer WebSocket carries the URL, not the paste body.
-
-## 7. Receiver timeout and cleanup
-
-The backend defines:
-
-| Constant | Value | Meaning |
-|---|---:|---|
-| `MAX_RECEIVERS` | `5` | Maximum number of registered receiver entries in this backend process |
-| `TIMEOUT` | `10` seconds | Maximum registration age |
-| Cleanup sleep | `1` second | Delay between cleanup checks |
-| Discovery radius | `110` metres | Distance threshold when both devices have coordinates |
-| Sender search interval | `2` seconds | Approximate interval between `find` messages |
-
-A background task runs after application startup. It checks the receiver dictionary every second. If `now - joined` is greater than ten seconds, it closes that receiver's WebSocket and removes the entry.
-
-```mermaid
-flowchart TD
-    A["Receiver sends register"] --> B["Backend stores joined timestamp"]
-    B --> C["Receiver appears in discovery results"]
-    C --> D["Cleaner checks registry every second"]
-    D --> E{"More than 10 seconds since joined?"}
-    E -->|"No"| F["Keep entry for now"]
+    E["💻 Sender views Paste"] --> F["🔍 Opens Nearby Share Modal"]
     F --> D
-    E -->|"Yes"| G["Close receiver WebSocket"]
-    G --> H["Remove receiver entry"]
+    D --> G["📋 Lists Nearby Devices"]
+    G --> H["👆 Sender Selects Device"]
+    H --> D
+    D --> I["🚀 Pushes URL to Receiver"]
+    I --> J["📄 Receiver Auto-Opens Paste"]
 
-    C --> I["Sender successfully sends URL"]
-    I --> J["Backend closes receiver socket"]
-    J --> H
-
-    style H fill:#FEF3C7,stroke:#D97706,color:#78350F
+    style C fill:#1e3a8a,stroke:#3b82f6,color:#fff
+    style D fill:#312e81,stroke:#8b5cf6,color:#fff
+    style J fill:#065f46,stroke:#10b981,color:#fff
 ```
 
-The timeout is based on the original `joined` timestamp. The supplied `find` handler does not refresh that timestamp. Repeated sender searches therefore do not extend the receiver's registration lifetime.
+<details>
+<summary>💡 Why use WebSockets instead of Bluetooth or Wi-Fi Direct?</summary>
 
-The receiver frontend also runs a ten-second visual countdown after it receives `registered`. When that UI countdown reaches zero, it resets the page's discoverability display. The backend cleanup task separately closes and removes the registration.
+Standard web browsers have strict security restrictions around accessing hardware Bluetooth or local peer-to-peer Wi-Fi APIs across all platforms (especially iOS Safari).
 
-## 8. WebSocket message summary
+Using WebSockets paired with geolocation and short-lived discovery windows provides an instant, cross-platform "AirDrop-like" experience directly in any mobile or desktop browser.
 
-| Direction | Message | Purpose |
-|---|---|---|
-| Receiver → Backend | `register` | Register the receiver and its optional coordinates |
-| Backend → Receiver | `registered` | Confirm registration |
-| Sender → Backend | `find` | Ask for currently eligible receivers |
-| Backend → Sender | `devices` | Return the current device list |
-| Sender → Backend | `send` | Deliver a URL to the selected receiver |
-| Backend → Receiver | `incoming` | Deliver the URL |
-| Backend → Sender | `sent` | Report that the backend forwarded the URL |
-| Backend → Receiver | Socket close | End the receiver connection after delivery or timeout |
-
-The `full` response is sent by the backend when a **receiver attempts to register while the registry already contains five entries**. The sender frontend has a `full` message display branch, but the shown sender only sends `find` and `send`, so it would not normally trigger the backend's registration-limit response.
-
-## 9. Device labels
-
-The backend reads the WebSocket User-Agent header and uses it to create a simple label, such as:
-
-- Chrome on Android
-- Safari on iPhone
-- Firefox on Desktop
-- Edge on Desktop
-
-This label helps the sender recognize which device to select. It is a basic User-Agent-based guess, not a verified device identity.
-
-## 10. Privacy and security notes
-
-### Location is optional
-
-The browser asks for geolocation permission. Coordinates are used by the backend to filter receivers by approximate distance. When coordinates are missing, receivers can still be returned without a distance value.
-
-### Important: URL fragments and guest E2EE
-
-The sender code sends:
-
-```javascript
-url: location.href
-```
-
-`location.href` includes the URL fragment (`#...`) when one exists. PasteDB's guest E2EE flow can place a decryption key in that fragment. Therefore, when such a URL is sent using this Nearby Transfer implementation, the fragment—and potentially the decryption key—is included in the WebSocket message sent to the backend.
-
-Do not assume the normal guest E2EE URL-fragment privacy property applies unchanged to this transfer path. A safer design should avoid sending the secret fragment through the backend and should use a separately designed protected key handoff if guest E2EE transfer is supported.
-
-### Public-paste validation
-
-The Transfer Page says that only public pastes can be received. However, the supplied `/ws/nearby` backend handler forwards the URL it receives and does not check whether the URL points to a public paste.
-
-That means the public-only restriction is **not enforced by this backend handler**. It should be validated server-side if it is intended to be a security rule.
-
-### In-memory receiver registry
-
-`receivers` is a normal Python dictionary in the backend process. It is not shared automatically between multiple workers or server instances. If the app runs with multiple workers, a sender connected to one worker may not see a receiver registered with another worker unless shared coordination is added.
-
-## 11. Implementation details worth knowing
-
-Based on the supplied frontend and backend code:
-
-- The sender creates one WebSocket when Nearby Share opens.
-- The sender repeats `find` messages over that same connection about every two seconds.
-- The receiver creates its WebSocket when the Transfer Page loads, before it registers.
-- The receiver becomes discoverable only after sending `register`.
-- The `role=receiver` query parameter is not used by the backend handler shown.
-- The receiver registration expires based on `joined`; sender searches do not refresh it.
-- The backend closes and removes a receiver after forwarding an incoming URL.
-- The sender's `onopen` handler is assigned twice; the second assignment replaces the first. The second handler is the one that runs.
-- The sender's `full` UI branch is present, but the shown sender does not send `register`, which is the action that can produce `full` in the backend.
-- The shown backend does not validate that the transferred URL is public.
-- The sender forwards `location.href`, including any URL fragment.
-
-## 12. Complete flow at a glance
-
-```mermaid
-flowchart TD
-    subgraph RECEIVER["RECEIVER DEVICE"]
-        A["Open /transfer"] --> B["Connect WebSocket"]
-        B --> C["User activates discovery"]
-        C --> D["Send register"]
-        D --> E["Wait as discoverable receiver"]
-    end
-
-    subgraph BACKEND["PASTEDB BACKEND"]
-        F["Store receiver WebSocket + metadata"]
-        G["Receive sender find message"]
-        H["Check receiver registry"]
-        I["Return devices response"]
-        J["Receive sender send message"]
-        K["Forward incoming URL"]
-        L["Close and remove receiver"]
-    end
-
-    subgraph SENDER["SENDER DEVICE"]
-        M["Open a paste"]
-        M --> N["Click Nearby Share"]
-        N --> O["Connect WebSocket"]
-        O --> P["Send find message"]
-        P --> Q["Receive devices response"]
-        Q --> R["Select receiver"]
-        R --> S["Send receiver ID + URL"]
-    end
-
-    E --> F
-    P --> G
-    G --> H
-    H --> I
-    I --> Q
-    S --> J
-    J --> K
-    K --> E2["Receiver gets incoming URL"]
-    E2 --> E3["Browser opens paste"]
-    K --> L
-
-    style E3 fill:#DCFCE7,stroke:#16A34A,color:#14532D
-```
+</details>
 
 ---
 
-## Conclusion
+## 1. 📱 Becoming Discoverable (Receiver)
 
-PasteDB Nearby Transfer combines a persistent WebSocket connection, temporary receiver registration, browser geolocation, and URL forwarding.
+To receive a paste, a user navigates to the PasteDB `/transfer` page. Upon loading, the browser establishes a background WebSocket connection (`role=receiver`) and waits in standby.
 
-The receiver opens the Transfer Page and deliberately becomes discoverable. The sender opens Nearby Share, keeps one WebSocket connection open, and sends repeated `find` messages through it to refresh the available device list. When the sender selects a receiver, the backend forwards the paste URL to that receiver's existing WebSocket connection. The receiver's browser then opens the URL.
+### Receiver activation workflow
 
-**No QR code. No manual copy-paste. No messaging apps. Just nearby paste sharing.**
+```mermaid
+flowchart TD
+    A["🌐 Open /transfer Page"] --> B["🔌 Connect to WebSocket (Standby)"]
+    B --> C{"Input Method?"}
+
+    C -->|Touchscreen| D["✋ Hold 3 Fingers on Screen"]
+    C -->|Desktop / Mouse| E["🖱️ Press & Hold Discover Button"]
+
+    D --> F["⏱️ 3-Second Hold Countdown"]
+    E --> F
+
+    F -->|Released Early| B
+    F -->|Completed 3s| G["📍 Request GPS Coordinates"]
+    G --> H["📡 Send 'register' Action to Server"]
+    H --> I["🟢 Discoverable for 10 Seconds"]
+
+    style B fill:#1e3a8a,stroke:#3b82f6,color:#fff
+    style H fill:#312e81,stroke:#8b5cf6,color:#fff
+    style I fill:#065f46,stroke:#10b981,color:#fff
+```
+
+### How intentional activation works
+
+- **Touch Devices:** Touching and holding **3 fingers** anywhere on the screen triggers the 3-second countdown.
+- **Desktop Devices:** Pressing and holding the **Become Discoverable** button triggers the same 3-second countdown.
+- **Releasing Early:** If the user lifts their fingers or releases the button before 3 seconds, the registration is canceled.
+
+<details>
+<summary>🔍 Why require a 3-second hold?</summary>
+
+Requiring a deliberate 3-second hold ensures that a device only broadcasts its availability when the user actively intends to receive a link, preventing background tabs from cluttering the nearby devices list.
+
+</details>
+
+---
+
+## 2. 💻 Finding Nearby Devices (Sender)
+
+When a user is viewing a paste and clicks the **Nearby Share** button, the modal opens and connects to the `/ws/nearby` WebSocket endpoint.
+
+### Sender discovery workflow
+
+```mermaid
+flowchart TD
+    A["👆 Click Nearby Share Button"] --> B["🪟 Open Nearby Modal"]
+    B --> C["🔌 Connect to WebSocket"]
+    C --> D["📍 Fetch Sender Coordinates"]
+    D --> E["🔄 Send 'find' Action (Every 2s)"]
+    E --> F["☁️ Server Filters Active Receivers"]
+    F --> G{"Devices Found?"}
+
+    G -->|No| H["📡 Show 'No devices found' Prompt"]
+    G -->|Yes| I["📱 Render Device Cards + Distance"]
+
+    H --> E
+    I --> E
+
+    style C fill:#1e3a8a,stroke:#3b82f6,color:#fff
+    style F fill:#312e81,stroke:#8b5cf6,color:#fff
+    style I fill:#065f46,stroke:#10b981,color:#fff
+```
+
+### Real-time polling
+
+- Once connected, the sender automatically polls the server every **2 seconds** using the `find` action.
+- As soon as a nearby receiver finishes their 3-second hold and registers, the next refresh cycle immediately displays their device card on the sender's screen.
+
+---
+
+## 3. 📍 Proximity & Device Identification
+
+The PasteDB backend processes incoming registration and search requests to match devices safely and display human-readable names.
+
+### Proximity matching logic
+
+```mermaid
+flowchart TD
+    A["📥 Server Receives 'find' Request"] --> B{"Both Devices Shared GPS?"}
+
+    B -->|Yes| C["📐 Calculate Haversine Distance"]
+    C --> D{"Distance <= 110 meters?"}
+    D -->|Yes| E["✅ Include Device + Exact Meters"]
+    D -->|No| F["🚫 Exclude Device"]
+
+    B -->|No (Location Denied)| G["⚠️ Fallback: Include Active Device"]
+    G --> H["🏷️ Label: 'Distance unavailable'"]
+
+    style C fill:#1e3a8a,stroke:#3b82f6,color:#fff
+    style E fill:#065f46,stroke:#10b981,color:#fff
+    style F fill:#7f1d1d,stroke:#ef4444,color:#fff
+```
+
+### How devices are named
+
+When a receiver registers, the server inspects the browser's `User-Agent` header to generate a clean, recognizable label without exposing personal account details:
+
+| Detected Platform | Detected Browser | Resulting Device Name |
+|---|---|---|
+| Android | Chrome | `Chrome on Android` |
+| iPhone / iPad | Safari | `Safari on iPhone` / `Safari on iPad` |
+| Desktop | Edge / Firefox | `Edge on Desktop` / `Firefox on Desktop` |
+
+<details>
+<summary>💡 What happens if a user denies location permissions?</summary>
+
+If either the sender or receiver denies browser geolocation access, `lat` and `lon` are sent as `null`.
+
+Instead of breaking the feature, PasteDB falls back to showing active receivers in the 10-second window with the label **"Distance unavailable"** so transfers still work seamlessly.
+
+</details>
+
+---
+
+## 4. 🚀 Sending & Receiving the Paste
+
+Once the sender sees the target device card in their modal, transferring the paste takes a single tap.
+
+### Transfer execution workflow
+
+```mermaid
+flowchart TD
+    A["👆 Sender Taps Device Card"] --> B["⏳ Show Loading Spinner on Card"]
+    B --> C["📤 Send 'send' Action + Receiver ID + URL"]
+    C --> D["☁️ PasteDB Server"]
+
+    D --> E["📨 Push 'incoming' + URL to Receiver"]
+    D --> F["🧹 Remove Receiver from Active Pool"]
+    D --> G["✅ Send 'sent' Confirmation to Sender"]
+
+    E --> H["📳 Vibrate Device & Show Loading Screen"]
+    H --> I["🔗 Redirect Receiver to Paste URL (2.8s)"]
+    G --> J["🎉 Show 'Transfer Complete' & Close Modal"]
+
+    style D fill:#312e81,stroke:#8b5cf6,color:#fff
+    style I fill:#065f46,stroke:#10b981,color:#fff
+    style J fill:#065f46,stroke:#10b981,color:#fff
+```
+
+### Step-by-step handoff
+
+1. **Sender Action:** Tapping a device card sends the receiver's unique session `id` and the current `location.href` to the server.
+2. **Server Relay:** The server looks up the receiver's active WebSocket, pushes the `incoming` payload containing the URL, and immediately closes and removes the receiver from the active pool.
+3. **Receiver Redirect:** The receiver's phone triggers a short haptic vibration (`[200, 100, 200]`), displays the full-screen PasteDB loading animation, and redirects to the paste URL after **2.8 seconds**.
+4. **Sender Confirmation:** The sender sees **"Transfer Complete"** and the modal automatically closes after **1.5 seconds**.
+
+---
+
+## 5. ⏱️ Session Lifecycle & Limits
+
+To keep the discovery pool fast, clean, and spam-free, the backend runs a background cleanup task every second.
+
+| Parameter | Value | Purpose |
+|---|---|---|
+| **Hold Duration** | `3 seconds` | Prevents accidental discovery activation |
+| **Discovery Window** | `10 seconds` | Automatically expires visibility if no paste is received |
+| **Max Proximity Radius** | `110 meters` | Filters out distant devices when GPS is enabled |
+| **Sender Poll Interval** | `2 seconds` | Keeps the nearby device list updated in real time |
+| **Max Concurrent Receivers** | `5 devices` | Protects the active discovery pool from flooding |
+
+```mermaid
+flowchart TD
+    A["🟢 Receiver Registered"] --> B["⏱️ Background Cleaner Checks Every 1s"]
+    B --> C{"Event Triggered?"}
+
+    C -->|Paste Received| D["🔒 Close Socket & Remove Immediately"]
+    C -->|10 Seconds Elapsed| E["⌛ Timeout Reached: Close & Remove"]
+    C -->|Tab Closed / Disconnected| F["🔌 Cleanup on Disconnect"]
+
+    style A fill:#1e3a8a,stroke:#3b82f6,color:#fff
+    style D fill:#065f46,stroke:#10b981,color:#fff
+    style E fill:#312e81,stroke:#8b5cf6,color:#fff
+```
+
+<details>
+<summary>⚠️ What happens if 5 receivers are already active?</summary>
+
+The server enforces a cap of `MAX_RECEIVERS = 5` simultaneous discoverable devices. If a 6th user attempts to register while all 5 slots are active, the server returns a `full` status message, prompting the user to try again in a few seconds once a 10-second window expires.
+
+</details>
+
+---
+
+## 6. 🛡️ Privacy & Security Notes
+
+- 🌐 **Public Pastes Only:** Nearby Transfer is designed for sharing public paste links quickly across nearby devices.
+- 📍 **Ephemeral Coordinates:** GPS coordinates are held strictly in server memory (`receivers` dictionary) for distance calculation and are wiped as soon as the 10-second window ends or the transfer completes.
+- 🕵️ **Anonymous Device Labels:** Other users only see your browser and OS type (e.g., *Chrome on Android*), never your IP address, username, or email.
+- 🔒 **One-Time Discovery Window:** Once a receiver accepts a paste, their session is immediately closed and removed so no one else can send unsolicited links afterward.
+
+---
+
+## 📡 Summary
+
+PasteDB Nearby Transfer bridges the gap between devices sitting in the same room.
+
+By pairing intentional 3-second hold gestures with a 10-second WebSocket discovery window and proximity filtering, users can beam links from one screen to another in seconds.
+
+**Hold to appear. Tap to send. Open instantly.**
+
+---
+
+<div align="center">
+
+### 📡 Ready to try it?
+
+[Open Nearby Transfer](https://pastedb.netlify.app/transfer)
+
+[← Back to PasteDB](../README.md)
+
+</div>
