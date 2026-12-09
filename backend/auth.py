@@ -462,6 +462,44 @@ async def get_paste(
                     detail="Paste not found"
                 )
 
+                    # EDIT ACCESS CHECK
+        if request.query_params.get("edit") == "true":
+
+            token = request.cookies.get("session")
+
+            if not token:
+                raise HTTPException(
+                    status_code=401,
+                    detail="Authentication required"
+                )
+
+            payload = decode_token(token)
+
+            if not payload:
+                raise HTTPException(
+                    status_code=401,
+                    detail="Invalid token"
+                )
+
+            current_email_key = payload["email"].replace(".", "_")
+
+            if current_email_key != paste.get("user_email_key"):
+                raise HTTPException(
+                    status_code=403,
+                    detail="You are not allowed to edit this paste"
+                )
+
+            # Authorized owner: return paste contents
+            mongo_id = paste["_id"]
+            paste["_id"] = str(mongo_id)
+
+            paste.pop("password", None)
+            paste["password"] = bool(
+                paste.get("password")
+            )
+
+            return paste
+
         # CHECK PASSWORD
         has_password = bool(paste.get("password"))
         if paste.get("pattern"):
