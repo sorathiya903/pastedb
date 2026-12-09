@@ -144,7 +144,7 @@ flowchart TD
     D -->|Yes| E["✅ Include Device + Exact Meters"]
     D -->|No| F["🚫 Exclude Device"]
 
-    B -->|No (Location Denied)| G["⚠️ Fallback: Include Active Device"]
+    B -->|"No (Location Denied)"| G["⚠️ Fallback: Include Active Device"]
     G --> H["🏷️ Label: 'Distance unavailable'"]
 
     style C fill:#1e3a8a,stroke:#3b82f6,color:#fff
