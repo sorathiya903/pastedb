@@ -265,8 +265,10 @@ By pairing intentional 3-second hold gestures with a 10-second WebSocket discove
 
 ### 📡 Ready to try it?
 
-[Open Nearby Transfer](https://pastedb.netlify.app/transfer)
-
+[Open Nearby Transfer Page](https://pastedb.netlify.app/transfer)
+<br> Or <br>
+[Share this paste](https://pastedb.netlify.app/paste/guide?ripple=true)
+<br>
 [← Back to PasteDB](../README.md)
 
 </div>
