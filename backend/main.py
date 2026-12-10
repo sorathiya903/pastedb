@@ -1589,20 +1589,20 @@ def update_paste(paste_id: str, data: dict, user=Depends(get_current_user)):
         update_data["encrypted_pek"] = None
 
     #  HANDLE PASSWORD and pattern IN EDIT
-    if data.pattern is not None:
-        if not 4 <= len(data.pattern) <= 9:
+    if data.get("pattern") is not None:
+        if not 4 <= len(data.get("pattern")) <= 9:
             raise HTTPException(400, "Invalid pattern length")
 
-        if len(set(data.pattern)) != len(data.pattern):
+        if len(set(data.get("pattern"))) != len(data.get("pattern")):
             raise HTTPException(400, "Duplicate dots") 
 
-        if any(dot < 0 or dot > 8 for dot in data.pattern):
+        if any(dot < 0 or dot > 8 for dot in data.get("pattern")):
             raise HTTPException(400, "Invalid dot")
 
         pattern_hash = None
 
 
-        pattern_string = ",".join(map(str, data.pattern))
+        pattern_string = ",".join(map(str, data.get("pattern")))
         pattern_hash = hash_password(pattern_string)
         update_data["pattern"] = pattern_hash
     
