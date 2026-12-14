@@ -1698,96 +1698,80 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             fpsLimit: 60,
 
-            interactivity: {
-                detectsOn: "window",
+            
+interactivity: {
+    detectsOn: "window",
+    events: {
+        onHover: {
+            enable: false
+        },
+        onClick: {
+            enable: false
+        }
+    }
+},
 
-                events: {
-                    onHover: {
-                        enable: true,
-                        mode: "grab"
-                    },
+particles: {
+    color: {
+        value: ["#252525", "#303030", "#383838"]
+    },
 
-                    onClick: {
-                        enable: true,
-                        mode: "push"
-                    },
+    links: {
+        enable: true,
+        distance: 130,
+        color: "#292929",
+        opacity: 0.07,
+        width: 1
+    },
 
-                    resize: {
-                        enable: true
-                    }
-                },
+    move: {
+        enable: true,
+        speed: 0.25,
+        direction: "none",
+        random: true,
+        straight: false,
+        outModes: {
+            default: "out"
+        }
+    },
 
-                modes: {
-                    grab: {
-                        distance: 160,
-                        links: {
-                            opacity: 0.5,
-                            color: "#38BDF8"
-                        }
-                    },
+    number: {
+        value: 35,
+        density: {
+            enable: true,
+            area: 1100
+        }
+    },
 
-                    push: {
-                        quantity: 3
-                    }
-                }
-            },
+    opacity: {
+        value: {
+            min: 0.08,
+            max: 0.22
+        }
+    },
 
-            particles: {
+    shape: {
+        type: "circle"
+    },
 
-                color: {
-                    value: [
-                        "#38BDF8",
-                        "#6366F1",
-                        "#A78BFA",
-                        "#22C55E"
-                    ]
-                },
+    size: {
+        value: {
+            min: 0.5,
+            max: 1.5
+        }
+    }
+},
 
-                links: {
-                    enable: true,
-                    distance: 145,
-                    color: "#38BDF8",
-                    opacity: 0.16,
-                    width: 1
-                },
+background: {
+    color: "#080A10"
+},
 
-                move: {
-                    enable: true,
-                    speed: 0.7,
-                    direction: "none",
-                    random: true,
-                    straight: false,
-                    outModes: {
-                        default: "out"
-                    }
-                },
 
-                number: {
-                    value: 65,
-                    density: {
-                        enable: true,
-                        area: 1000
-                    }
-                },
 
-                opacity: {
-                    value: {
-                        min: 0.2,
-                        max: 0.55
-                    }
-                },
 
-                shape: {
-                    type: "circle"
-                },
 
-                size: {
-                    value: {
-                        min: 1,
-                        max: 2.5
-                    }
-                }
-            },
+
+         
 
             detectRetina: true
 
