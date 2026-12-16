@@ -120,10 +120,9 @@ if(debug){
 
 </script>
 
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap');
-</style>
-
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bitcount+Grid+Double:wght@100..900&family=Great+Vibes&display=swap" rel="stylesheet">
 <style>
  .tilt-showcase {
     padding: 100px 20px 110px;
@@ -836,10 +835,17 @@ body::before {
     }
 }
 
-.diff-font{
-  font-family: "Great Vibes", cursive;
+.diff-font {
+  font-family: "Bitcount Grid Double", system-ui;
+  font-optical-sizing: auto;
   font-weight: 400;
   font-style: normal;
+  font-variation-settings:
+    "slnt" 0,
+    "CRSV" 0.5,
+    "ELSH" 0,
+    "ELXP" 0;
+
 }
 
  
