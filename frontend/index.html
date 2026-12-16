@@ -840,12 +840,43 @@ body::before {
   font-optical-sizing: auto;
   font-weight: 400;
   font-style: normal;
-  font-variation-settings:
-    "slnt" 0,
-    "CRSV" 0.5,
-    "ELSH" 0,
-    "ELXP" 0;
+  font-variation-settings: "slnt" 0, "CRSV" 0.5, "ELSH" 0, "ELXP" 0;
 
+  display: inline-block;
+  background: linear-gradient(
+    90deg,
+    #38bdf8,  /* bright cyan-blue */
+    #6366f1,  /* indigo */
+    #a855f7,  /* vibrant purple */
+    #e879f9,  /* bright orchid highlight */
+    #38bdf8   /* repeat start color for seamless loop */
+  );
+  background-size: 300% 300%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+
+  animation: gradientShift 5s ease infinite;
+}
+
+@keyframes gradientShift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+/* Accessibility: pause motion if user prefers reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .diff-font {
+    animation: none;
+  }
 }
 
  
@@ -1034,7 +1065,7 @@ body::before {
 
 <div style="text-align:center;margin-bottom:50px;">
     <h2 style="font-size:34px;">
-        Everything You Need in <span class="diff-font">One Paste Platform</span>
+        Everything You Need in &nbsp; <span class="diff-font">One Paste Platform</span>
     </h2>
 
     <p style="color:#8a8a8a;max-width:760px;margin:14px auto 0;">
