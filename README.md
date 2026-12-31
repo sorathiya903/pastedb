@@ -4,6 +4,8 @@
 
 🌐 Live Website: https://pastedb.netlify.app
 
+[![Watch the video](https://img.youtube.com/vi/kvKTzYfkQNw/maxresdefault.jpg)](https://www.youtube.com/watch?v=kvKTzYfkQNw)
+
 ![Frontend](https://img.shields.io/badge/Frontend-HTML%20%7C%20CSS%20%7C%20JS-blue)
 ![Backend](https://img.shields.io/badge/Backend-FastAPI-green)
 ![Database](https://img.shields.io/badge/Database-MongoDB-success)
@@ -19,7 +21,7 @@
 
 ---
 
-✨ Features
+## ✨ Features
 
 📝 Text & Code Sharing
 
